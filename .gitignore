@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+**/build/
+
+# IDE
+*.iml
+.idea/
+/local.properties
+local.properties
+
+# OS
+.DS_Store
+
+# Native
+.externalNativeBuild/
+.cxx/
+
+# Captures
+/captures/
+
+# Secrets & keys (هرگز کامیت نشوند)
+.env
+debug.keystore
+*.jks
+*.keystore
+
+# Google Services - اگر نمی‌خواهی کلیدهای Firebase لو بروند
+# app/google-services.json

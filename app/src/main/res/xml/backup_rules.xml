@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- استثنا کردن تنظیمات پرداخت از بک‌آپ خودکار سیستم عامل جهت جلوگیری از جعل VIP -->
+    <exclude domain="sharedpref" path="simyar_billing_prefs.xml"/>
+</full-backup-content>

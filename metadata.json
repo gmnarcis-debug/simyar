@@ -1,0 +1,6 @@
+{
+  "name": "سیمیار",
+  "description": "طراحی مدار فرمان و قدرت برق صنعتی + شبیهساز PLC لدر",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
