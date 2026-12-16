@@ -4,6 +4,8 @@
 
     <!-- مجوز پرداخت درون‌برنامه‌ای مایکت -->
     <uses-permission android:name="ir.mservices.market.BILLING" />
+    <!-- مجوز لرزش لمسی ملایم برای بازخورد رابط کاربری -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- دیده شدن پکیج سرویس مایکت در اندروید ۱۱ و بالاتر (Package Visibility) -->
     <queries>

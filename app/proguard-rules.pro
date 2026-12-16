@@ -1,21 +1,34 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# ===== قوانین R8 / ProGuard برنامه‌ی سیمیار =====
+# فایل پایه‌ی proguard-android-optimize.txt جداگانه اعمال می‌شود. کتابخانه‌های Room، Compose،
+# Coroutines و Lifecycle قوانین مصرف‌کننده‌ی خودشان را دارند؛ در اینجا فقط موارد وابسته به
+# reflection یا نام ثابت نگه داشته می‌شوند.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# ردیابی کرش (نام فایل‌ها بی‌معنا می‌شود ولی شماره خط می‌ماند)
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# ویژگی‌های لازم برای annotationها و generic ها
+-keepattributes *Annotation*,InnerClasses,Signature,EnclosingMethod
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# ---- پرداخت مایکت (واسط AIDL) ----
+-keep class com.android.vending.billing.** { *; }
+
+# ---- Room: پیاده‌سازی تولیدشده با نام کلاس پیدا می‌شود ----
+-keep class * extends androidx.room.RoomDatabase
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-dontwarn androidx.room.paging.**
+
+# ---- ViewModel: ساخته‌شدن با reflection توسط کارخانه‌ی پیش‌فرض ----
+-keep class * extends androidx.lifecycle.ViewModel { <init>(...); }
+-keepclassmembers class * extends androidx.lifecycle.AndroidViewModel { <init>(android.app.Application); }
+
+# ---- kotlinx.serialization (قوانین رسمی) ----
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
+-keepclasseswithmembers class kotlinx.serialization.json.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep,includedescriptorclasses class com.example.**$$serializer { *; }
+-keepclassmembers class com.example.** { *** Companion; }
+-keepclasseswithmembers class com.example.** { kotlinx.serialization.KSerializer serializer(...); }
+
+# ---- Enumها: نام ثابت برای ذخیره/خواندن (valueOf و name) ----
+-keepclassmembers enum com.example.** { *; }

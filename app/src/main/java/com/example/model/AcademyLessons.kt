@@ -19,7 +19,9 @@ data class AcademyLesson(
     val category: String = "مبانی مدار و سیگنال",
     val durationMinutes: Int = 10,
     val theoryNote: String = "",
-    val wiringSteps: List<String> = emptyList()
+    val wiringSteps: List<String> = emptyList(),
+    /** برنامه‌ی نردبانی آماده؛ اگر خالی نباشد هنگام بارگذاری آزمایش در تب PLC جایگزین می‌شود */
+    val plcProgram: List<LadderRung> = emptyList()
 )
 
 object AcademyChapters {
@@ -132,5 +134,6 @@ object AcademyLessonsData {
         AcademyChapter1And2.lessons +
             AcademyChapter3And4.lessons +
             AcademyChapter5And6.lessons +
-            AcademyChapter7And8.lessons
+            AcademyChapter7And8.lessons +
+            AcademyChapter8PlcLinked.lessons
 }

@@ -211,4 +211,18 @@ class AccuracyVerificationTest {
             assertTrue("Template ${tpl.id} must have at least 1 rung", tpl.rungs.isNotEmpty())
         }
     }
+
+    @Test
+    fun persianDigitsToggleSwitchesBetweenPersianAndEnglishNumerals() {
+        try {
+            PersianUtils.usePersianDigitsGlobal = true
+            assertEquals("۱۲۳", PersianUtils.toPersianDigits(123))
+
+            PersianUtils.usePersianDigitsGlobal = false
+            assertEquals("123", PersianUtils.toPersianDigits(123))
+            assertEquals("45", PersianUtils.toPersianDigits("۴۵"))
+        } finally {
+            PersianUtils.usePersianDigitsGlobal = true
+        }
+    }
 }

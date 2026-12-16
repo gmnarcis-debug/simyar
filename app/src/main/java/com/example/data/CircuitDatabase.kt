@@ -77,7 +77,7 @@ interface CircuitProjectDao {
     suspend fun deleteProject(id: String)
 }
 
-@Database(entities = [CircuitProjectEntity::class], version = 1, exportSchema = false)
+@Database(entities = [CircuitProjectEntity::class], version = 1, exportSchema = true)
 @TypeConverters(CircuitTypeConverters::class)
 abstract class AppCircuitDatabase : RoomDatabase() {
     abstract fun circuitProjectDao(): CircuitProjectDao

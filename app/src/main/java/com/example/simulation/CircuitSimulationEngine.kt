@@ -30,8 +30,15 @@ class CircuitSimulationEngine {
     fun stepSimulation(
         components: List<CircuitComponent>,
         wires: List<WireConnection>,
-        deltaSeconds: Float = 0.05f
+        deltaSeconds: Float = 0.05f,
+        plcOutputs: Map<String, Boolean> = emptyMap()
     ): SimStepResult {
+        // خروجی PLC (Q0.0 ...) که به تگ PLC یک بوبین/چراغ/بوق وصل شده، آن بار را مستقیماً تحریک می‌کند
+        fun plcDriven(comp: CircuitComponent): Boolean {
+            val tag = comp.plcTagBinding.trim().uppercase()
+            return tag.startsWith("Q") && plcOutputs[tag] == true
+        }
+
         val startTime = System.currentTimeMillis()
 
         // استخراج منابع تغذیه فاز متناوب و مثبت DC
@@ -189,7 +196,8 @@ class CircuitSimulationEngine {
                     val p1 = "${comp.id}:A1"
                     val p2 = "${comp.id}:A2"
                     val active = (p1 in energizedNodes && p2 in neutralNodes) ||
-                            (p2 in energizedNodes && p1 in neutralNodes)
+                            (p2 in energizedNodes && p1 in neutralNodes) ||
+                            plcDriven(comp)
                     if (active && comp.tagBinding.isNotBlank()) {
                         newlyEnergizedCoils.add(comp.tagBinding)
                     }
@@ -199,7 +207,8 @@ class CircuitSimulationEngine {
                     val p1 = "${comp.id}:A1"
                     val p2 = "${comp.id}:A2"
                     val active = (p1 in energizedNodes && p2 in neutralNodes) ||
-                            (p2 in energizedNodes && p1 in neutralNodes)
+                            (p2 in energizedNodes && p1 in neutralNodes) ||
+                            plcDriven(comp)
                     var newProgress = comp.currentTimerProgress
                     var isTimeout = comp.isEnergized
                     if (active) {
@@ -219,7 +228,8 @@ class CircuitSimulationEngine {
                     val p1 = "${comp.id}:A1"
                     val p2 = "${comp.id}:A2"
                     val active = (p1 in energizedNodes && p2 in neutralNodes) ||
-                            (p2 in energizedNodes && p1 in neutralNodes)
+                            (p2 in energizedNodes && p1 in neutralNodes) ||
+                            plcDriven(comp)
                     if (active) {
                         if (comp.tagBinding.isNotBlank()) newlyEnergizedCoils.add(comp.tagBinding)
                         comp.copy(isEnergized = true, currentTimerProgress = 0f)
@@ -246,7 +256,8 @@ class CircuitSimulationEngine {
                     val p1 = "${comp.id}:X1"
                     val p2 = "${comp.id}:X2"
                     val active = (p1 in energizedNodes && p2 in neutralNodes) ||
-                            (p2 in energizedNodes && p1 in neutralNodes)
+                            (p2 in energizedNodes && p1 in neutralNodes) ||
+                            plcDriven(comp)
                     comp.copy(isEnergized = active)
                 }
                 ComponentType.MOTOR_3PHASE -> {

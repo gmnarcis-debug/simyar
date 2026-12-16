@@ -14,7 +14,7 @@ class AcademyLessonsIntegrityTest {
     fun academyHasAtLeast100SequentialUniqueLessons() {
         val lessons = AcademyLessonsData.lessons
         assertTrue("Expected at least 100 lessons, got ${lessons.size}", lessons.size >= 100)
-        assertEquals("Expected 105 lessons", 105, lessons.size)
+        assertEquals("Expected 111 lessons", 111, lessons.size)
 
         val expectedIds = (1..lessons.size).toList()
         assertEquals("Lesson IDs must be strictly sequential 1..${lessons.size}", expectedIds, lessons.map { it.id })

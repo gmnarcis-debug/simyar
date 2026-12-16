@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Diamond
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Palette
@@ -51,13 +52,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.ui.components.BeginnerGuideDialog
 import com.example.ui.components.VipUpgradeDialog
+import com.example.util.HapticUtils
+import com.example.util.PersianUtils
 import com.example.ui.designsystem.SectionHeader
 import com.example.ui.designsystem.SettingsRow
 import com.example.ui.designsystem.SimYarCard
@@ -73,12 +79,15 @@ fun SettingsScreen(
     viewModel: SimYarViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val view = LocalView.current
     val usePersianDigits by viewModel.usePersianDigits.collectAsState()
     val isSnapToGrid by viewModel.isSnapToGrid.collectAsState()
     val isVipUnlocked by viewModel.billingRepository.isVipUnlocked.collectAsState()
     val isDarkTheme by viewModel.isDarkTheme.collectAsState()
     val isHapticEnabled by viewModel.isHapticEnabled.collectAsState()
     var showVipDialog by remember { mutableStateOf(false) }
+    var showBeginnerGuide by remember { mutableStateOf(false) }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val vipAccent = if (isDark) SimYarGoldVip else Color(0xFFB45309)
@@ -176,7 +185,10 @@ fun SettingsScreen(
                                     text = if (isVipUnlocked) {
                                         "دسترسی نامحدود به تمام پروژه‌ها و آموزش‌ها"
                                     } else {
-                                        "محدودیت ذخیره ۳ پروژه و ۵ درس اول"
+                                        PersianUtils.toPersianDigits(
+                                            if (usePersianDigits) "محدودیت ذخیره ۳ پروژه و ۵ درس اول"
+                                            else "محدودیت ذخیره 3 پروژه و 5 درس اول"
+                                        )
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -229,7 +241,10 @@ fun SettingsScreen(
                     title = "حالت تیره (Dark Mode)",
                     subtitle = "پوسته تیره مهندسی جهت تمرکز بالا و کاهش خستگی چشم",
                     checked = isDarkTheme,
-                    onCheckedChange = { viewModel.setDarkTheme(it) }
+                    onCheckedChange = {
+                        HapticUtils.tap(context, view, isHapticEnabled)
+                        viewModel.setDarkTheme(it)
+                    }
                 )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -239,7 +254,10 @@ fun SettingsScreen(
                     title = "اعداد فارسی",
                     subtitle = "نمایش مقادیر تایمرها، تاریخ و شمارنده‌ها با ارقام فارسی",
                     checked = usePersianDigits,
-                    onCheckedChange = { viewModel.togglePersianDigits() }
+                    onCheckedChange = {
+                        HapticUtils.tap(context, view, isHapticEnabled)
+                        viewModel.togglePersianDigits()
+                    }
                 )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -249,7 +267,10 @@ fun SettingsScreen(
                     title = "شبکه شطرنجی (Snap to Grid)",
                     subtitle = "چسبیدن خودکار قطعات و سیم‌ها به گره‌های مهندسی بوم",
                     checked = isSnapToGrid,
-                    onCheckedChange = { viewModel.toggleSnapToGrid() }
+                    onCheckedChange = {
+                        HapticUtils.tap(context, view, isHapticEnabled)
+                        viewModel.toggleSnapToGrid()
+                    }
                 )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -259,11 +280,24 @@ fun SettingsScreen(
                     title = "لرزش لمسی (Haptic)",
                     subtitle = "بازخورد لرزشی ظریف هنگام سیم‌بندی و تغییر وضعیت کلیدها",
                     checked = isHapticEnabled,
-                    onCheckedChange = { viewModel.setHapticEnabled(it) }
+                    onCheckedChange = {
+                        viewModel.setHapticEnabled(it)
+                        HapticUtils.tap(context, view, it)
+                    }
                 )
             }
 
             SectionHeader(title = "منابع و راهنما")
+
+            // راهنمای جامع کاربران مبتدی
+            SettingsNavCard(
+                icon = Icons.Outlined.HelpOutline,
+                iconTint = SimYarSemanticRunning,
+                title = "راهنمای جامع کاربران مبتدی (شروع از صفر)",
+                subtitle = "آموزش کامل بوم طراحی مدار، شبیه‌ساز PLC، آموزشگاه، پروژه‌ها و رفع خطا",
+                contentDesc = "باز کردن راهنمای جامع کاربران مبتدی",
+                onClick = { showBeginnerGuide = true }
+            )
 
             // بانک اطلاعات قطعات صنعتی
             SettingsNavCard(
@@ -305,6 +339,15 @@ fun SettingsScreen(
         VipUpgradeDialog(
             billingRepository = viewModel.billingRepository,
             onDismissRequest = { showVipDialog = false }
+        )
+    }
+
+    if (showBeginnerGuide) {
+        BeginnerGuideDialog(
+            onDismiss = { showBeginnerGuide = false },
+            onNavigateToSection = { targetScreen ->
+                viewModel.navigateTo(targetScreen)
+            }
         )
     }
 }

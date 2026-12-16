@@ -8,6 +8,7 @@ import androidx.room.Room
 import com.example.billing.BillingRepository
 import com.example.billing.MyketBillingRepository
 import com.example.data.AppCircuitDatabase
+import com.example.data.DatabaseMigrations
 import com.example.data.CircuitProjectEntity
 import com.example.model.AcademyLesson
 import com.example.model.CircuitComponent
@@ -22,6 +23,8 @@ import com.example.model.LadderRung
 import com.example.model.PlcMemory
 import com.example.model.TechnicalSpecs
 import com.example.model.WireConnection
+import com.example.simulation.CircuitDiagnosticAnalyzer
+import com.example.simulation.CircuitDiagnosticReport
 import com.example.simulation.CircuitSimulationEngine
 import com.example.simulation.PlcLadderEngine
 import com.example.util.ExportUtils
@@ -58,10 +61,13 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         application,
         AppCircuitDatabase::class.java,
         "simyar_circuits.db"
-    ).build()
+    )
+        .addMigrations(*DatabaseMigrations.ALL)
+        .build()
 
     private val projectDao = db.circuitProjectDao()
     private val circuitEngine = CircuitSimulationEngine()
+    private val diagnosticAnalyzer = CircuitDiagnosticAnalyzer()
     private val plcEngine = PlcLadderEngine()
 
     val billingRepository: BillingRepository = MyketBillingRepository(application)
@@ -73,9 +79,16 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         encodeDefaults = true
     }
 
+    private companion object {
+        const val MAX_HISTORY = 60
+    }
+
     private val PREF_THEME = "simyar_theme_pref"
     private val KEY_DARK_THEME = "is_dark_theme"
     private val KEY_HAPTIC_ENABLED = "is_haptic_enabled"
+    private val KEY_SNAP_TO_GRID = "is_snap_to_grid"
+    private val KEY_PERSIAN_DIGITS = "use_persian_digits"
+    private val KEY_ONBOARDING_DONE = "onboarding_done"
 
     private val _isDarkTheme = MutableStateFlow(true)
     val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
@@ -134,6 +147,12 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
     private val _simulationStatusMessage = MutableStateFlow("مدار آماده اجرا")
     val simulationStatusMessage: StateFlow<String> = _simulationStatusMessage.asStateFlow()
 
+    private val _circuitDiagnosticReport = MutableStateFlow<CircuitDiagnosticReport?>(null)
+    val circuitDiagnosticReport: StateFlow<CircuitDiagnosticReport?> = _circuitDiagnosticReport.asStateFlow()
+
+    private val _showDiagnosticBanner = MutableStateFlow(false)
+    val showDiagnosticBanner: StateFlow<Boolean> = _showDiagnosticBanner.asStateFlow()
+
     private val _activeCoils = MutableStateFlow<Set<String>>(emptySet())
     val activeCoils: StateFlow<Set<String>> = _activeCoils.asStateFlow()
 
@@ -173,9 +192,18 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         val themePrefs = application.getSharedPreferences(PREF_THEME, Context.MODE_PRIVATE)
         _isDarkTheme.value = themePrefs.getBoolean(KEY_DARK_THEME, true)
         _isHapticEnabled.value = themePrefs.getBoolean(KEY_HAPTIC_ENABLED, true)
+        _isSnapToGrid.value = themePrefs.getBoolean(KEY_SNAP_TO_GRID, true)
+        val persianEnabled = themePrefs.getBoolean(KEY_PERSIAN_DIGITS, true)
+        _usePersianDigits.value = persianEnabled
+        com.example.util.PersianUtils.usePersianDigitsGlobal = persianEnabled
 
         billingRepository.checkVipStatusOnAppStart(application)
         loadTemplateDol()
+        // بارگذاری اولیه قالب نباید قابل «بازگشت» باشد (وگرنه کاربر با اولین Undo بوم خالی می‌بیند)
+        undoStack.clear()
+        redoStack.clear()
+        _canUndo.value = false
+        _canRedo.value = false
         _ladderRungs.value = DefaultCircuitTemplates.createDefaultLadderProgram()
 
         viewModelScope.launch {
@@ -204,6 +232,8 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun pushHistoryState() {
         undoStack.add(Pair(_components.value, _wires.value))
+        // سقف تاریخچه برای جلوگیری از رشد بی‌حد حافظه
+        if (undoStack.size > MAX_HISTORY) undoStack.removeAt(0)
         redoStack.clear()
         _canUndo.value = undoStack.isNotEmpty()
         _canRedo.value = false
@@ -286,11 +316,18 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleSnapToGrid() {
-        _isSnapToGrid.value = !_isSnapToGrid.value
+        val next = !_isSnapToGrid.value
+        _isSnapToGrid.value = next
+        val prefs = getApplication<Application>().getSharedPreferences(PREF_THEME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_SNAP_TO_GRID, next).apply()
     }
 
     fun togglePersianDigits() {
-        _usePersianDigits.value = !_usePersianDigits.value
+        val next = !_usePersianDigits.value
+        _usePersianDigits.value = next
+        com.example.util.PersianUtils.usePersianDigitsGlobal = next
+        val prefs = getApplication<Application>().getSharedPreferences(PREF_THEME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_PERSIAN_DIGITS, next).apply()
     }
 
     fun setSimulationSpeed(speed: Float) {
@@ -298,10 +335,15 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun finishSplash() {
-        _currentScreen.value = AppNavScreen.CIRCUIT_DESIGNER
+        // صفحه راهنمای اولیه فقط در اولین اجرای برنامه نمایش داده می‌شود
+        val prefs = getApplication<Application>().getSharedPreferences(PREF_THEME, Context.MODE_PRIVATE)
+        val onboardingDone = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
+        _currentScreen.value = if (onboardingDone) AppNavScreen.CIRCUIT_DESIGNER else AppNavScreen.ONBOARDING
     }
 
     fun finishOnboarding() {
+        val prefs = getApplication<Application>().getSharedPreferences(PREF_THEME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, true).apply()
         _currentScreen.value = AppNavScreen.CIRCUIT_DESIGNER
     }
 
@@ -347,6 +389,11 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         _currentProjectDesignerName.value = lesson.initialProject.designerName
         _currentProjectId.value = lesson.initialProject.id
         _selectedComponentId.value = null
+        // آزمایش‌های اتصال PLC برنامه‌ی لدر مخصوص خود را همراه دارند
+        if (lesson.plcProgram.isNotEmpty()) {
+            if (_isPlcRunning.value) togglePlcSimulation()
+            loadPlcTemplate(lesson.plcProgram)
+        }
         fitToScreen()
     }
 
@@ -377,17 +424,27 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         val libItem = IndustrialComponentLibrary.items.find { it.type == type }
         val specs = customSpecs ?: libItem?.defaultSpecs ?: TechnicalSpecs()
 
+        val rawX = 120f + ((_components.value.size % 4) * 85f)
+        val rawY = 120f + ((_components.value.size / 4) * 95f)
+        val snappedX = if (_isSnapToGrid.value) kotlin.math.round(rawX / 20f) * 20f else rawX
+        val snappedY = if (_isSnapToGrid.value) kotlin.math.round(rawY / 20f) * 20f else rawY
+
         val newComp = CircuitComponent(
             id = "c_${UUID.randomUUID().toString().take(6)}",
             type = type,
             label = label,
-            x = 120f + ((_components.value.size % 4) * 85f),
-            y = 120f + ((_components.value.size / 4) * 95f),
+            x = snappedX,
+            y = snappedY,
             tagBinding = tag,
+            // فیوز به‌صورت عادی هادی است (برخلاف MCB که کاربر آن را وصل می‌کند)
+            isClosedOrPressed = (type == ComponentType.FUSE),
             specs = specs
         )
         _components.value = _components.value + newComp
         _selectedComponentId.value = newComp.id
+        if (!_isCircuitSimRunning.value) {
+            _showDiagnosticBanner.value = false
+        }
     }
 
     fun copySelectedComponent() {
@@ -398,10 +455,12 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
     fun pasteComponent() {
         val clip = clipboardComponent ?: return
         pushHistoryState()
+        val rawX = clip.x + 40f
+        val rawY = clip.y + 40f
         val newComp = clip.copy(
             id = "c_${UUID.randomUUID().toString().take(6)}",
-            x = clip.x + 35f,
-            y = clip.y + 35f
+            x = if (_isSnapToGrid.value) kotlin.math.round(rawX / 20f) * 20f else rawX,
+            y = if (_isSnapToGrid.value) kotlin.math.round(rawY / 20f) * 20f else rawY
         )
         _components.value = _components.value + newComp
         _selectedComponentId.value = newComp.id
@@ -429,6 +488,13 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         _selectedComponentId.value = id
     }
 
+    /** ثبت وضعیت قبل از شروع کشیدن قطعه تا جابجایی با «بازگشت» قابل برگشت باشد */
+    fun beginComponentMove(id: String) {
+        val comp = _components.value.find { it.id == id } ?: return
+        if (comp.isLocked) return
+        pushHistoryState()
+    }
+
     fun moveComponent(id: String, newX: Float, newY: Float) {
         _components.value = _components.value.map {
             if (it.id == id && !it.isLocked) it.copy(x = newX, y = newY) else it
@@ -444,8 +510,9 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateSelectedComponentPlcTag(plcTag: String) {
         val selectedId = _selectedComponentId.value ?: return
+        val normalized = plcTag.trim().uppercase()
         _components.value = _components.value.map {
-            if (it.id == selectedId) it.copy(plcTagBinding = plcTag) else it
+            if (it.id == selectedId) it.copy(plcTagBinding = normalized) else it
         }
     }
 
@@ -479,6 +546,9 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
                 toTerminalId = toTerm
             )
             _wires.value = _wires.value + wire
+            if (!_isCircuitSimRunning.value) {
+                _showDiagnosticBanner.value = false
+            }
         }
     }
 
@@ -498,6 +568,35 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /**
+     * وضعیت قطعات مدار که تگ ورودی PLC (I0.0 ...) دارند را در هر گام شبیه‌سازی به حافظه‌ی PLC منتقل می‌کند؛
+     * بنابراین تیغه‌هایی که با بوبین عمل می‌کنند (نه فقط شستی‌های دستی) هم به PLC می‌رسند.
+     */
+    private fun syncPlcInputsFromCircuit(components: List<CircuitComponent>) {
+        val current = _plcMemory.value.inputs
+        var updated: MutableMap<String, Boolean>? = null
+        for (comp in components) {
+            if (comp.type in plcInputExcludedTypes) continue
+            val tag = comp.plcTagBinding.trim().uppercase()
+            if (!tag.startsWith("I")) continue
+            if (current[tag] != comp.isClosedOrPressed) {
+                if (updated == null) updated = current.toMutableMap()
+                updated[tag] = comp.isClosedOrPressed
+            }
+        }
+        if (updated != null) _plcMemory.value = _plcMemory.value.copy(inputs = updated)
+    }
+
+    private val plcInputExcludedTypes = setOf(
+        ComponentType.CONTACTOR_COIL,
+        ComponentType.TIMER_ON_DELAY_COIL,
+        ComponentType.TIMER_OFF_DELAY_COIL,
+        ComponentType.PILOT_LAMP_GREEN,
+        ComponentType.PILOT_LAMP_RED,
+        ComponentType.PILOT_LAMP_YELLOW,
+        ComponentType.ALARM_BUZZER
+    )
+
     fun toggleCircuitSimulation() {
         if (_isCircuitSimRunning.value) {
             stopCircuitSimulation()
@@ -506,33 +605,83 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun dismissDiagnosticBanner() {
+        _showDiagnosticBanner.value = false
+    }
+
+    fun openDiagnosticReport() {
+        val currentResult = circuitEngine.stepSimulation(_components.value, _wires.value, deltaSeconds = 0.05f, plcOutputs = _plcMemory.value.outputs)
+        _circuitDiagnosticReport.value = diagnosticAnalyzer.analyze(
+            currentResult.updatedComponents,
+            currentResult.updatedWires,
+            currentResult
+        )
+        _showDiagnosticBanner.value = true
+    }
+
     fun executeSingleStepSimulation() {
-        val result = circuitEngine.stepSimulation(_components.value, _wires.value, deltaSeconds = 0.05f)
+        val result = circuitEngine.stepSimulation(_components.value, _wires.value, deltaSeconds = 0.05f, plcOutputs = _plcMemory.value.outputs)
+        val report = diagnosticAnalyzer.analyze(result.updatedComponents, result.updatedWires, result)
         _components.value = result.updatedComponents
         _wires.value = result.updatedWires
+        syncPlcInputsFromCircuit(result.updatedComponents)
         _activeCoils.value = result.energizedCoilTags
-        _simulationStatusMessage.value = result.logMessage
+        _circuitDiagnosticReport.value = report
+        _simulationStatusMessage.value = report.headline
+        _showDiagnosticBanner.value = true
     }
 
     private fun startCircuitSimulation() {
+        val initialResult = circuitEngine.stepSimulation(_components.value, _wires.value, deltaSeconds = 0.05f, plcOutputs = _plcMemory.value.outputs)
+        val initialReport = diagnosticAnalyzer.analyze(
+            initialResult.updatedComponents,
+            initialResult.updatedWires,
+            initialResult
+        )
+        _components.value = initialResult.updatedComponents
+        _wires.value = initialResult.updatedWires
+        _activeCoils.value = initialResult.energizedCoilTags
+        _circuitDiagnosticReport.value = initialReport
+        _simulationStatusMessage.value = initialReport.headline
+        _showDiagnosticBanner.value = true
+
+        // اگر بوم خالی است یا هیچ سیمی کشیده نشده، شبیه‌ساز در حالت متوقف بماند تا کاربر اصلاح کند
+        val hasPlcDrivenLoad = _components.value.any { it.plcTagBinding.trim().uppercase().startsWith("Q") }
+        if (_components.value.isEmpty() || (_wires.value.isEmpty() && !hasPlcDrivenLoad)) {
+            _isCircuitSimRunning.value = false
+            return
+        }
+
         _isCircuitSimRunning.value = true
         circuitLoopJob?.cancel()
+        var previousHadCriticalRuntimeFault = initialResult.isShortCircuit || initialResult.isInterlockViolation
         circuitLoopJob = viewModelScope.launch {
             while (isActive && _isCircuitSimRunning.value) {
+                delay((50 / _simulationSpeedMultiplier.value).toLong().coerceAtLeast(10L))
+                if (!isActive || !_isCircuitSimRunning.value) break
+
                 val delta = 0.05f * _simulationSpeedMultiplier.value
-                val result = circuitEngine.stepSimulation(_components.value, _wires.value, deltaSeconds = delta)
+                val result = circuitEngine.stepSimulation(_components.value, _wires.value, deltaSeconds = delta, plcOutputs = _plcMemory.value.outputs)
+                val stepReport = diagnosticAnalyzer.analyze(result.updatedComponents, result.updatedWires, result)
+
                 _components.value = result.updatedComponents
                 _wires.value = result.updatedWires
+                syncPlcInputsFromCircuit(result.updatedComponents)
                 _activeCoils.value = result.energizedCoilTags
-                _simulationStatusMessage.value = result.logMessage
+                _circuitDiagnosticReport.value = stepReport
+                _simulationStatusMessage.value = stepReport.headline
+
+                val hasCriticalRuntimeFault = result.isShortCircuit || result.isInterlockViolation
+                if (hasCriticalRuntimeFault && !previousHadCriticalRuntimeFault) {
+                    _showDiagnosticBanner.value = true
+                }
+                previousHadCriticalRuntimeFault = hasCriticalRuntimeFault
 
                 if (_isPlcRunning.value && plcLoopJob?.isActive != true) {
                     val plcResult = plcEngine.executeCycle(_ladderRungs.value, _plcMemory.value, cycleDeltaSeconds = delta)
                     _ladderRungs.value = plcResult.first
                     _plcMemory.value = plcResult.second
                 }
-
-                delay((50 / _simulationSpeedMultiplier.value).toLong().coerceAtLeast(10L))
             }
         }
     }
@@ -541,7 +690,9 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         _isCircuitSimRunning.value = false
         circuitLoopJob?.cancel()
         _activeCoils.value = emptySet()
-        _simulationStatusMessage.value = "شبیه‌سازی متوقف شد"
+        _circuitDiagnosticReport.value = null
+        _showDiagnosticBanner.value = false
+        _simulationStatusMessage.value = "مدار آماده اجرا"
         _wires.value = _wires.value.map { it.copy(isEnergized = false) }
         _components.value = _components.value.map { comp ->
             val resetContact = when (comp.type) {
@@ -623,6 +774,7 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
         _currentProjectId.value = entity.id
         _currentProjectTitle.value = entity.title
         _currentProjectDescription.value = entity.description
+        _currentProjectDesignerName.value = "طراح مدار برق"
         _selectedComponentId.value = null
         _currentScreen.value = AppNavScreen.CIRCUIT_DESIGNER
         fitToScreen()
@@ -647,10 +799,7 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun importProjectFromJson(jsonStr: String, onLimitReached: (() -> Unit)? = null): Boolean {
-        if (!billingRepository.canCreateNewProject(_savedProjects.value.size)) {
-            onLimitReached?.invoke()
-            return false
-        }
+        // ورود نقشه فقط آن را در ویرایشگر باز می‌کند؛ محدودیت نسخه رایگان هنگام «ذخیره» اعمال می‌شود
         return try {
             val proj = json.decodeFromString<CircuitProject>(jsonStr)
             stopCircuitSimulation()

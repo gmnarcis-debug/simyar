@@ -232,7 +232,7 @@ fun AcademyScreen(
                     onValueChange = { searchQuery = it },
                     placeholder = {
                         Text(
-                            text = "جستجوی عنوان، موضوع یا شماره آزمایش (۱ تا ۱۰۵)...",
+                            text = "جستجوی عنوان، موضوع یا شماره آزمایش (۱ تا ۱۱۱)...",
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

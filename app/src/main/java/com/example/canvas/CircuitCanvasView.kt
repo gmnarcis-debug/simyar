@@ -61,12 +61,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.CircuitComponent
 import com.example.model.Terminal
 import com.example.model.WireConnection
+import com.example.util.HapticUtils
 import com.example.util.PersianUtils
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -103,13 +104,15 @@ fun CircuitCanvasView(
     onSelectComponent: (String?) -> Unit,
     onLongPressComponent: (String) -> Unit = {},
     onMoveComponent: (String, Float, Float) -> Unit,
+    onMoveStart: (String) -> Unit = {},
     onToggleComponentState: (String) -> Unit,
     onAddWire: (fromComp: String, fromTerm: String, toComp: String, toTerm: String) -> Unit,
     modifier: Modifier = Modifier,
     isPanMode: Boolean = false,
     onResetView: () -> Unit = {}
 ) {
-    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -129,6 +132,7 @@ fun CircuitCanvasView(
     val currentOnSelectComponent by rememberUpdatedState(onSelectComponent)
     val currentOnLongPressComponent by rememberUpdatedState(onLongPressComponent)
     val currentOnMoveComponent by rememberUpdatedState(onMoveComponent)
+    val currentOnMoveStart by rememberUpdatedState(onMoveStart)
     val currentOnToggleState by rememberUpdatedState(onToggleComponentState)
     val currentOnAddWire by rememberUpdatedState(onAddWire)
 
@@ -200,9 +204,7 @@ fun CircuitCanvasView(
                                     worldTap.y >= comp.y - 14f && worldTap.y <= comp.y + 98f
                             }
                             if (tapped != null) {
-                                if (currentHapticEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                }
+                                HapticUtils.strong(context, view, currentHapticEnabled)
                                 currentOnSelectComponent(tapped.id)
                                 currentOnLongPressComponent(tapped.id)
                             }
@@ -218,9 +220,7 @@ fun CircuitCanvasView(
                                         worldTap.y >= comp.y - 14f && worldTap.y <= comp.y + 98f
                                 }
                                 if (tapped != null) {
-                                    if (currentHapticEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
+                                    HapticUtils.tap(context, view, currentHapticEnabled)
                                     currentOnToggleState(tapped.id)
                                 }
                             } else if (currentPanMode) {
@@ -251,9 +251,7 @@ fun CircuitCanvasView(
                                 if (clickedTerminal != null) {
                                     val currentPending = pendingTerminal
                                     if (currentPending == null) {
-                                        if (currentHapticEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
+                                        HapticUtils.tap(context, view, currentHapticEnabled)
                                         pendingTerminal = clickedTerminal
                                         currentOnSelectComponent(clickedTerminal.componentId)
                                     } else {
@@ -261,9 +259,7 @@ fun CircuitCanvasView(
                                             currentPending.terminal.id != clickedTerminal.terminal.id
                                         ) {
                                             if (currentPending.componentId != clickedTerminal.componentId) {
-                                                if (currentHapticEnabled) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                }
+                                                HapticUtils.strong(context, view, currentHapticEnabled)
                                                 currentOnAddWire(
                                                     currentPending.componentId,
                                                     currentPending.terminal.id,
@@ -363,10 +359,9 @@ fun CircuitCanvasView(
                                 if (!isPanningCanvas && draggingCompId == null && totalMoved > touchSlop) {
                                     if (hitComp != null) {
                                         draggingCompId = hitComp.id
+                                        currentOnMoveStart(hitComp.id)
                                         currentOnSelectComponent(hitComp.id)
-                                        if (currentHapticEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
+                                        HapticUtils.tap(context, view, currentHapticEnabled)
                                     } else {
                                         isPanningCanvas = true
                                     }
@@ -436,42 +431,45 @@ fun CircuitCanvasView(
                         else -> 20f
                     }
 
-                    val majorLineCol = if (isDarkTheme) Color(0x14FFFFFF) else Color(0x140F172A)
-                    val dotCol = if (isDarkTheme) Color(0x2894A3B8) else Color(0x3864748B)
                     val originAxisCol = if (isDarkTheme) Color(0x383B82F6) else Color(0x382563EB)
 
-                    val startMajorX = floor(viewLeft / majorStep) * majorStep
-                    val startMajorY = floor(viewTop / majorStep) * majorStep
-                    var gx = startMajorX
-                    while (gx <= viewRight) {
-                        drawLine(
-                            color = majorLineCol,
-                            start = Offset(gx, viewTop),
-                            end = Offset(gx, viewBottom),
-                            strokeWidth = 1f / scaleFactor.coerceAtLeast(0.4f)
-                        )
-                        gx += majorStep
-                    }
-                    var gy = startMajorY
-                    while (gy <= viewBottom) {
-                        drawLine(
-                            color = majorLineCol,
-                            start = Offset(viewLeft, gy),
-                            end = Offset(viewRight, gy),
-                            strokeWidth = 1f / scaleFactor.coerceAtLeast(0.4f)
-                        )
-                        gy += majorStep
-                    }
+                    if (isSnapToGridEnabled) {
+                        val majorLineCol = if (isDarkTheme) Color(0x18FFFFFF) else Color(0x160F172A)
+                        val dotCol = if (isDarkTheme) Color(0x3094A3B8) else Color(0x4064748B)
 
-                    if (dotStep > 0f) {
-                        var dx = floor(viewLeft / dotStep) * dotStep
-                        while (dx <= viewRight) {
-                            var dy = floor(viewTop / dotStep) * dotStep
-                            while (dy <= viewBottom) {
-                                drawCircle(dotCol, radius = 1.25f, center = Offset(dx, dy))
-                                dy += dotStep
+                        val startMajorX = floor(viewLeft / majorStep) * majorStep
+                        val startMajorY = floor(viewTop / majorStep) * majorStep
+                        var gx = startMajorX
+                        while (gx <= viewRight) {
+                            drawLine(
+                                color = majorLineCol,
+                                start = Offset(gx, viewTop),
+                                end = Offset(gx, viewBottom),
+                                strokeWidth = 1f / scaleFactor.coerceAtLeast(0.4f)
+                            )
+                            gx += majorStep
+                        }
+                        var gy = startMajorY
+                        while (gy <= viewBottom) {
+                            drawLine(
+                                color = majorLineCol,
+                                start = Offset(viewLeft, gy),
+                                end = Offset(viewRight, gy),
+                                strokeWidth = 1f / scaleFactor.coerceAtLeast(0.4f)
+                            )
+                            gy += majorStep
+                        }
+
+                        if (dotStep > 0f) {
+                            var dx = floor(viewLeft / dotStep) * dotStep
+                            while (dx <= viewRight) {
+                                var dy = floor(viewTop / dotStep) * dotStep
+                                while (dy <= viewBottom) {
+                                    drawCircle(dotCol, radius = 1.35f, center = Offset(dx, dy))
+                                    dy += dotStep
+                                }
+                                dx += dotStep
                             }
-                            dx += dotStep
                         }
                     }
 

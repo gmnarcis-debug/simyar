@@ -12,13 +12,25 @@ object PersianUtils {
         "دی", "بهمن", "اسفند"
     )
 
+    @Volatile
+    var usePersianDigitsGlobal: Boolean = true
+
     fun toPersianDigits(input: String): String {
-        val sb = StringBuilder()
+        val sb = StringBuilder(input.length)
         for (ch in input) {
-            if (ch in '0'..'9') {
-                sb.append(persianDigits[ch - '0'])
+            if (usePersianDigitsGlobal) {
+                if (ch in '0'..'9') {
+                    sb.append(persianDigits[ch - '0'])
+                } else {
+                    sb.append(ch)
+                }
             } else {
-                sb.append(ch)
+                val pIdx = persianDigits.indexOf(ch)
+                if (pIdx >= 0) {
+                    sb.append(('0' + pIdx))
+                } else {
+                    sb.append(ch)
+                }
             }
         }
         return sb.toString()

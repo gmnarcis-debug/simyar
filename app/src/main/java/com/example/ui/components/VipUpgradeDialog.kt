@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.LockOpen
@@ -49,7 +48,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.BuildConfig
 import com.example.R
 import com.example.billing.BillingRepository
 import com.example.ui.designsystem.SimYarButton
@@ -57,7 +55,6 @@ import com.example.ui.designsystem.SimYarButtonVariant
 import com.example.ui.theme.SimYarGoldVip
 import com.example.ui.theme.SimYarSemanticError
 import com.example.ui.theme.SimYarSemanticRunning
-import com.example.ui.theme.SimYarSemanticWarning
 import com.example.ui.theme.SimYarVipGradient
 
 @Composable
@@ -243,57 +240,6 @@ fun VipUpgradeDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
-                    }
-                }
-
-                // بخش تست اختصاصی فقط در حالت BuildConfig.DEBUG
-                if (BuildConfig.DEBUG) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SimYarSemanticWarning.copy(alpha = 0.12f))
-                            .border(1.dp, SimYarSemanticWarning.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                            .padding(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.BugReport,
-                                    contentDescription = null,
-                                    tint = SimYarSemanticWarning,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "تست دیباگ (${if (isVipUnlocked) "فعال" else "غیرفعال"}):",
-                                    color = SimYarSemanticWarning,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            Button(
-                                onClick = {
-                                    billingRepository.setDebugVipUnlocked(context, !isVipUnlocked)
-                                    Toast.makeText(context, "وضعیت VIP دیباگ تغییر کرد", Toast.LENGTH_SHORT).show()
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = SimYarSemanticWarning),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = if (isVipUnlocked) "قفل کردن" else "باز کردن VIP",
-                                    color = Color(0xFF1A1200),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
                     }
                 }
             }

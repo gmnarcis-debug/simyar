@@ -1,10 +1,13 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,17 +26,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +48,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.designsystem.SimYarButton
@@ -53,14 +59,13 @@ import com.example.ui.designsystem.SimYarButtonVariant
 import com.example.ui.designsystem.SimYarCard
 import com.example.ui.designsystem.SimYarTopBar
 import com.example.ui.theme.SimYarGoldVip
-import com.example.viewmodel.SimYarViewModel
 
 @Composable
 fun AboutUsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var isEmailRevealed by remember { mutableStateOf(false) }
+    val supportEmail = "gmnarcis@gmail.com"
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val goldAccent = if (isDark) SimYarGoldVip else Color(0xFFB45309)
 
@@ -136,7 +141,13 @@ fun AboutUsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("Support Email", supportEmail))
+                            Toast.makeText(context, "ایمیل پشتیبانی کپی شد", Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -159,27 +170,36 @@ fun AboutUsScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "ایمیل پشتیبانی:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isEmailRevealed) "gmnarcis@gmail.com" else "gmn***@gmail.com",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ایمیل پشتیبانی:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    text = supportEmail,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
 
                     IconButton(
-                        onClick = { isEmailRevealed = !isEmailRevealed },
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("Support Email", supportEmail))
+                            Toast.makeText(context, "ایمیل پشتیبانی کپی شد", Toast.LENGTH_SHORT).show()
+                        },
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = if (isEmailRevealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (isEmailRevealed) "مخفی کردن ایمیل" else "نمایش کامل ایمیل",
+                            imageVector = Icons.Default.ContentCopy,
+                            contentDescription = "کپی ایمیل پشتیبانی",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )

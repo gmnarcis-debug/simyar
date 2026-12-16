@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -33,6 +34,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
@@ -40,14 +42,18 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.PanTool
@@ -109,6 +115,7 @@ import com.example.ui.components.VipUpgradeDialog
 import com.example.ui.designsystem.SimYarButton
 import com.example.ui.designsystem.SimYarButtonVariant
 import com.example.ui.designsystem.SimYarCard
+import com.example.simulation.CircuitDiagnosticReport
 import com.example.ui.theme.SimYarBlueDark
 import com.example.ui.theme.SimYarGoldVip
 import com.example.ui.theme.SimYarSemanticError
@@ -130,7 +137,11 @@ fun CircuitDesignerScreen(
     val selectedId by viewModel.selectedComponentId.collectAsState()
     val isSimRunning by viewModel.isCircuitSimRunning.collectAsState()
     val statusMsg by viewModel.simulationStatusMessage.collectAsState()
+    val diagnosticReport by viewModel.circuitDiagnosticReport.collectAsState()
+    val showDiagnosticBanner by viewModel.showDiagnosticBanner.collectAsState()
     val projectTitle by viewModel.currentProjectTitle.collectAsState()
+    val projectDescription by viewModel.currentProjectDescription.collectAsState()
+    val currentProjectId by viewModel.currentProjectId.collectAsState()
     val savedProjects by viewModel.savedProjects.collectAsState()
     val isVipUnlocked by viewModel.billingRepository.isVipUnlocked.collectAsState()
 
@@ -311,10 +322,15 @@ fun CircuitDesignerScreen(
                         // دکمه ذخیره با گرادیان کبالت مدرن
                         Surface(
                             onClick = {
-                                if (!isVipUnlocked && !viewModel.billingRepository.canCreateNewProject(savedProjects.size)) {
+                                // بروزرسانی پروژه‌ای که قبلاً ذخیره شده «پروژه جدید» حساب نمی‌شود
+                                val isExistingProject = savedProjects.any { it.id == currentProjectId }
+                                if (!isVipUnlocked && !isExistingProject &&
+                                    !viewModel.billingRepository.canCreateNewProject(savedProjects.size)
+                                ) {
                                     showVipDialog = true
                                 } else {
                                     saveTitleInput = projectTitle
+                                    saveDescInput = projectDescription
                                     showSaveDialog = true
                                 }
                             },
@@ -375,6 +391,7 @@ fun CircuitDesignerScreen(
                     onSelectComponent = { id -> viewModel.selectComponent(id) },
                     onLongPressComponent = { showQuickContextMenu = true },
                     onMoveComponent = { id, x, y -> viewModel.moveComponent(id, x, y) },
+                    onMoveStart = { id -> viewModel.beginComponentMove(id) },
                     onToggleComponentState = { id -> viewModel.toggleComponentInteractiveState(id) },
                     onAddWire = { fc, ft, tc, tt -> viewModel.addWire(fc, ft, tc, tt) },
                     isPanMode = isPanMode,
@@ -470,6 +487,24 @@ fun CircuitDesignerScreen(
                                 onClick = { viewModel.pasteComponent() }
                             )
                         }
+                    }
+                }
+
+                // کارت عیب‌یابی و تشخیص صحت مدار (نمایش وضعیت صحیح یا علت و راهکار دقیق خطاها)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showDiagnosticBanner && diagnosticReport != null,
+                    enter = slideInVertically(initialOffsetY = { -it / 2 }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { -it / 2 }) + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(start = 70.dp, top = 12.dp, end = 12.dp)
+                ) {
+                    diagnosticReport?.let { report ->
+                        CircuitDiagnosticCard(
+                            report = report,
+                            isDarkTheme = isDarkTheme,
+                            onDismiss = { viewModel.dismissDiagnosticBanner() }
+                        )
                     }
                 }
 
@@ -596,19 +631,38 @@ fun CircuitDesignerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.horizontalScroll(rememberScrollState())
                         ) {
+                            val isErrorReport = diagnosticReport?.isCircuitValid == false
+                            val isValidReport = diagnosticReport?.isCircuitValid == true
+                            val pillBg = when {
+                                isErrorReport -> SimYarSemanticError.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
+                                isValidReport || isSimRunning -> SimYarSemanticRunning.copy(alpha = if (isDarkTheme) 0.16f else 0.12f)
+                                else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                            }
+                            val pillBorder = when {
+                                isErrorReport -> SimYarSemanticError.copy(alpha = 0.65f)
+                                isValidReport || isSimRunning -> SimYarSemanticRunning.copy(alpha = 0.55f)
+                                else -> MaterialTheme.colorScheme.outlineVariant
+                            }
+                            val pillDot = when {
+                                isErrorReport -> SimYarSemanticError
+                                isValidReport || isSimRunning -> SimYarSemanticRunning
+                                else -> SimYarSemanticWarning
+                            }
+                            val pillTextColor = when {
+                                isErrorReport -> SimYarSemanticError
+                                isValidReport || isSimRunning -> SimYarSemanticRunning
+                                else -> MaterialTheme.colorScheme.onSurface
+                            }
+
                             Surface(
+                                onClick = { viewModel.openDiagnosticReport() },
                                 shape = RoundedCornerShape(99.dp),
-                                color = if (isSimRunning) {
-                                    SimYarSemanticRunning.copy(alpha = if (isDarkTheme) 0.16f else 0.12f)
-                                } else {
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                                },
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSimRunning) SimYarSemanticRunning.copy(alpha = 0.55f)
-                                    else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                shadowElevation = 4.dp
+                                color = pillBg,
+                                border = BorderStroke(1.dp, pillBorder),
+                                shadowElevation = 4.dp,
+                                modifier = Modifier
+                                    .testTag("simulation_status_pill")
+                                    .semantics { contentDescription = "وضعیت تحلیل مدار: $statusMsg" }
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -617,16 +671,13 @@ fun CircuitDesignerScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(7.dp)
-                                            .background(
-                                                if (isSimRunning) SimYarSemanticRunning else SimYarSemanticWarning,
-                                                CircleShape
-                                            )
+                                            .background(pillDot, CircleShape)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = statusMsg,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isSimRunning) SimYarSemanticRunning else MaterialTheme.colorScheme.onSurface,
+                                        color = pillTextColor,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -899,9 +950,14 @@ fun CircuitDesignerScreen(
             initialDesc = saveDescInput,
             onDismissRequest = { showSaveDialog = false },
             onSave = { title, desc ->
-                viewModel.saveCurrentProject(title, desc) {
-                    Toast.makeText(context, "پروژه در دیتابیس ذخیره شد", Toast.LENGTH_SHORT).show()
-                }
+                viewModel.saveCurrentProject(
+                    title = title,
+                    desc = desc,
+                    onLimitReached = { showVipDialog = true },
+                    onFinished = {
+                        Toast.makeText(context, "پروژه در دیتابیس ذخیره شد", Toast.LENGTH_SHORT).show()
+                    }
+                )
                 showSaveDialog = false
             }
         )
@@ -1374,4 +1430,154 @@ private fun SaveProjectDialog(
             }
         }
     )
+}
+
+@Composable
+private fun CircuitDiagnosticCard(
+    report: CircuitDiagnosticReport,
+    isDarkTheme: Boolean,
+    onDismiss: () -> Unit
+) {
+    val accentColor = if (report.isCircuitValid) {
+        if (isDarkTheme) SimYarSemanticRunning else Color(0xFF059669)
+    } else {
+        SimYarSemanticError
+    }
+    val headerBg = accentColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
+        border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.65f)),
+        shadowElevation = 10.dp,
+        modifier = Modifier
+            .widthIn(min = 240.dp, max = 440.dp)
+            .testTag("circuit_diagnostic_card")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(headerBg)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = if (report.isCircuitValid) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = report.headline,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        fontSize = 13.sp
+                    )
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("dismiss_diagnostic_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "بستن گزارش تحلیل مدار",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            if (report.isCircuitValid) {
+                Text(
+                    text = report.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    lineHeight = 20.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 310.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    report.issues.forEachIndexed { idx, issue ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "${PersianUtils.toPersianDigits(idx + 1)}. ${issue.title}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Build,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(14.dp)
+                                    )
+                                    Text(
+                                        text = "علت مشکل: ${issue.cause}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        lineHeight = 19.sp
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Lightbulb,
+                                        contentDescription = null,
+                                        tint = if (isDarkTheme) SimYarGoldVip else Color(0xFFB45309),
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(14.dp)
+                                    )
+                                    Text(
+                                        text = "راهکار دقیق: ${issue.solution}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        lineHeight = 19.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

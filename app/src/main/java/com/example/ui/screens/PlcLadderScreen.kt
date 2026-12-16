@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -100,6 +101,7 @@ import com.example.ui.theme.SimYarSemanticInfo
 import com.example.ui.theme.SimYarSemanticRunning
 import com.example.ui.theme.SimYarSemanticRunningGlow
 import com.example.ui.theme.SimYarSemanticWarning
+import com.example.util.HapticUtils
 import com.example.util.PersianUtils
 import com.example.viewmodel.SimYarViewModel
 
@@ -116,10 +118,12 @@ fun PlcLadderScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val rungs by viewModel.ladderRungs.collectAsState()
     val isPlcRunning by viewModel.isPlcRunning.collectAsState()
     val plcMemory by viewModel.plcMemory.collectAsState()
     val scanTimeMs by viewModel.plcScanTimeMs.collectAsState()
+    val isHapticEnabled by viewModel.isHapticEnabled.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: لدر دیاگرام، 1: کنسول I/O و حافظه
     var isEditMode by remember { mutableStateOf(false) }
@@ -145,11 +149,12 @@ fun PlcLadderScreen(
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -211,7 +216,10 @@ fun PlcLadderScreen(
 
                     // دکمه اصلی RUN / STOP
                     Button(
-                        onClick = { viewModel.togglePlcSimulation() },
+                        onClick = {
+                            HapticUtils.strong(context, view, isHapticEnabled)
+                            viewModel.togglePlcSimulation()
+                        },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isPlcRunning) SimYarSemanticError else runningGreen,
                             contentColor = Color.White
@@ -326,6 +334,7 @@ fun PlcLadderScreen(
                     modifier = Modifier.testTag("plc_tab_io")
                 )
             }
+            }
         }
 
         if (selectedTab == 0) {
@@ -335,7 +344,10 @@ fun PlcLadderScreen(
                     rungs = rungs,
                     isPlcRunning = isPlcRunning,
                     isEditMode = isEditMode,
-                    onContactToggled = { address -> viewModel.togglePlcInput(address) },
+                    onContactToggled = { address ->
+                        HapticUtils.tap(context, view, isHapticEnabled)
+                        viewModel.togglePlcInput(address)
+                    },
                     onEditElement = { rungId, elem, branchId ->
                         elementDialogReq = ElementDialogRequest(
                             rungId = rungId,
@@ -381,6 +393,7 @@ fun PlcLadderScreen(
 
                 ExtendedFloatingActionButton(
                     onClick = {
+                        HapticUtils.tap(context, view, isHapticEnabled)
                         viewModel.addLadderRung()
                         Toast.makeText(context, "رانگ جدید اضافه شد", Toast.LENGTH_SHORT).show()
                     },
@@ -401,8 +414,14 @@ fun PlcLadderScreen(
                 isMomentaryMode = isMomentaryInputMode,
                 runningGreen = runningGreen,
                 onToggleMomentaryMode = { isMomentaryInputMode = !isMomentaryInputMode },
-                onToggleInput = { viewModel.togglePlcInput(it) },
-                onSetInput = { addr, state -> viewModel.setPlcInput(addr, state) },
+                onToggleInput = {
+                    HapticUtils.tap(context, view, isHapticEnabled)
+                    viewModel.togglePlcInput(it)
+                },
+                onSetInput = { addr, state ->
+                    if (state) HapticUtils.tap(context, view, isHapticEnabled)
+                    viewModel.setPlcInput(addr, state)
+                },
                 onOpenFullRack = { selectedTab = 1 }
             )
         } else {
@@ -414,9 +433,18 @@ fun PlcLadderScreen(
                 runningGreen = runningGreen,
                 isDark = isDark,
                 onToggleMomentaryMode = { isMomentaryInputMode = !isMomentaryInputMode },
-                onToggleInput = { viewModel.togglePlcInput(it) },
-                onSetInput = { addr, state -> viewModel.setPlcInput(addr, state) },
-                onToggleMarker = { viewModel.togglePlcMarker(it) },
+                onToggleInput = {
+                    HapticUtils.tap(context, view, isHapticEnabled)
+                    viewModel.togglePlcInput(it)
+                },
+                onSetInput = { addr, state ->
+                    if (state) HapticUtils.tap(context, view, isHapticEnabled)
+                    viewModel.setPlcInput(addr, state)
+                },
+                onToggleMarker = {
+                    HapticUtils.tap(context, view, isHapticEnabled)
+                    viewModel.togglePlcMarker(it)
+                },
                 onResetTimerOrCounter = { addr ->
                     viewModel.resetPlcCounterOrTimer(addr)
                     Toast.makeText(context, "$addr ریست شد", Toast.LENGTH_SHORT).show()

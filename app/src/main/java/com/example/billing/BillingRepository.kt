@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.os.IBinder
 import android.util.Log
 import com.android.vending.billing.IInAppBillingService
-import com.example.BuildConfig
 import com.example.model.ComponentType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +35,6 @@ interface BillingRepository {
     fun restorePurchases(context: Context, onResult: (Boolean, String) -> Unit)
     fun handleActivityResult(requestCode: Int, resultCode: Int, data: Intent?, onResult: (Boolean, String) -> Unit): Boolean
     fun setVipUnlocked(context: Context, unlocked: Boolean)
-    fun setDebugVipUnlocked(context: Context, unlocked: Boolean)
     fun unbind(context: Context)
 
     // بررسی محدودیت‌های نسخه رایگان
@@ -70,7 +68,13 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
         isLenient = true
     }
 
+    // نسخه‌ی دستکاری‌شده (امضای نامعتبر) هرگز VIP نمی‌شود
+    private val isAppAuthentic: Boolean by lazy { AppIntegrity.isSignatureValid(appContext) }
+
     private val _isVipUnlocked = MutableStateFlow(false)
+    private fun setVipState(value: Boolean) {
+        _isVipUnlocked.value = value && isAppAuthentic
+    }
     override val isVipUnlocked: StateFlow<Boolean> = _isVipUnlocked.asStateFlow()
 
     private val _skuPrice = MutableStateFlow<String?>(null)
@@ -152,7 +156,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
             }
         }
 
-        _isVipUnlocked.value = isOfflineVipValid
+        setVipState(isOfflineVipValid)
         _skuPrice.value = prefs.getString(KEY_LAST_KNOWN_PRICE, null)
 
         // اتصال ایمن به سرویس مایکت
@@ -202,6 +206,15 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                 connectionDeferred.await()
             }
         } ?: billingService
+    }
+
+    private fun findActivity(context: Context): Activity? {
+        var ctx: Context? = context
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is Activity) return ctx
+            ctx = ctx.baseContext
+        }
+        return null
     }
 
     private fun isMyketInstalled(context: Context): Boolean {
@@ -296,7 +309,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                         .apply()
 
                     withContext(Dispatchers.Main) {
-                        _isVipUnlocked.value = hasValidVip
+                        setVipState(hasValidVip)
                     }
                     return@withContext hasValidVip
                 } else {
@@ -355,7 +368,8 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
             return
         }
 
-        if (context !is Activity) {
+        val activity = findActivity(context)
+        if (activity == null) {
             onResult(false, "خطا: دسترسی به اکتیویتی برای شروع درگاه پرداخت میسر نشد.")
             return
         }
@@ -411,7 +425,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                         // فراخوانی قطعی در ترد اصلی (Dispatchers.Main)
                         withContext(Dispatchers.Main) {
                             try {
-                                context.startIntentSenderForResult(
+                                activity.startIntentSenderForResult(
                                     pendingIntent.intentSender,
                                     RC_PURCHASE,
                                     Intent(),
@@ -472,10 +486,12 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
     ): Boolean {
         if (requestCode != RC_PURCHASE) return false
 
-        // یک نقطه مرکزی برای ارسال پاسخ فقط از طریق onResult (و تمیز کردن pendingPurchaseCallback)
+        // یک نقطه مرکزی برای ارسال پاسخ: اگر دیالوگ خرید منتظر نتیجه است، نتیجه به همان داده می‌شود
+        // (تا دیالوگ بعد از خرید موفق بسته شود)، در غیر این صورت به کال‌بک اکتیویتی.
         val finishWithResult: (Boolean, String) -> Unit = { success, message ->
+            val pending = pendingPurchaseCallback
             pendingPurchaseCallback = null
-            onResult(success, message)
+            if (pending != null) pending(success, message) else onResult(success, message)
         }
 
         if (resultCode == Activity.RESULT_CANCELED) {
@@ -574,7 +590,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                 .putString(KEY_DATA_SIGNATURE, dataSignature)
                 .apply()
 
-            _isVipUnlocked.value = true
+            setVipState(true)
 
             // انجام یک بار getPurchases مطمئن در پس‌زمینه
             scope.launch {
@@ -611,14 +627,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
     override fun setVipUnlocked(context: Context, unlocked: Boolean) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_IS_VIP, unlocked).apply()
-        _isVipUnlocked.value = unlocked
-    }
-
-    override fun setDebugVipUnlocked(context: Context, unlocked: Boolean) {
-        if (BuildConfig.DEBUG) {
-            Log.d(TAG, "تغییر وضعیت VIP در حالت دیباگ به: $unlocked")
-            setVipUnlocked(context, unlocked)
-        }
+        setVipState(unlocked)
     }
 
     override fun isComponentTypeFree(type: ComponentType): Boolean {

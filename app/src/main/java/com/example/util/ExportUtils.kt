@@ -26,6 +26,8 @@ object ExportUtils {
             .trim()
             .replace(INVALID_FILENAME_CHARS, "_")
             .trim('_')
+            .take(60)
+            .trim('_')
         return cleaned.ifBlank { "Circuit" }
     }
 
@@ -499,8 +501,12 @@ object ExportUtils {
         )
         val safeTitle = sanitizeFileName(projectTitle)
         val file = File(context.cacheDir, "SimYar_${safeTitle}.png")
-        FileOutputStream(file).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        try {
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+        } finally {
+            bitmap.recycle()
         }
         return file
     }
@@ -523,14 +529,18 @@ object ExportUtils {
             width = 1600,
             height = 1100
         )
-        page.canvas.drawBitmap(bitmap, 0f, 0f, null)
-        pdfDocument.finishPage(page)
         val safeTitle = sanitizeFileName(projectTitle)
         val file = File(context.cacheDir, "SimYar_${safeTitle}.pdf")
-        FileOutputStream(file).use { out ->
-            pdfDocument.writeTo(out)
+        try {
+            page.canvas.drawBitmap(bitmap, 0f, 0f, null)
+            pdfDocument.finishPage(page)
+            FileOutputStream(file).use { out ->
+                pdfDocument.writeTo(out)
+            }
+        } finally {
+            bitmap.recycle()
+            pdfDocument.close()
         }
-        pdfDocument.close()
         return file
     }
 
