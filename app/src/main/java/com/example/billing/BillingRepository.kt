@@ -43,14 +43,14 @@ interface BillingRepository {
     fun canCreateNewProject(currentCount: Int): Boolean
 }
 
-class MyketBillingRepository(private val appContext: Context) : BillingRepository {
+class BazaarBillingRepository(private val appContext: Context) : BillingRepository {
 
     companion object {
-        private const val TAG = "SimYarMyketBilling"
+        private const val TAG = "SimYarBazaarBilling"
 
-        // اطلاعات رسمی درگاه مایکت
-        const val MYKET_PACKAGE = "ir.mservices.market"
-        const val MYKET_BILLING_ACTION = "ir.mservices.market.InAppBillingService.BIND"
+        // اطلاعات رسمی درگاه بازار
+        const val BAZAAR_PACKAGE = "com.farsitel.bazaar"
+        const val BAZAAR_BILLING_ACTION = "ir.cafebazaar.pardakht.InAppBillingService.BIND"
         const val SKU_VIP = "red.line.bargh_pro"
         const val RC_PURCHASE = 10091
 
@@ -107,7 +107,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            Log.d(TAG, "سرویس پرداخت مایکت متصل شد.")
+            Log.d(TAG, "سرویس پرداخت بازار متصل شد.")
             val binderService = IInAppBillingService.Stub.asInterface(service)
             billingService = binderService
             isBound = true
@@ -123,7 +123,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            Log.d(TAG, "اتصال به سرویس پرداخت مایکت قطع شد.")
+            Log.d(TAG, "اتصال به سرویس پرداخت بازار قطع شد.")
             billingService = null
             isBound = false
             connectionDeferred = CompletableDeferred()
@@ -138,7 +138,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
 
         var isOfflineVipValid = false
         if (!savedPurchaseJson.isNullOrBlank() && !savedSignature.isNullOrBlank()) {
-            val verified = Security.verifyPurchase(Security.MYKET_PUBLIC_KEY, savedPurchaseJson, savedSignature)
+            val verified = Security.verifyPurchase(Security.BAZAAR_PUBLIC_KEY, savedPurchaseJson, savedSignature)
             if (verified) {
                 try {
                     val purchase = json.decodeFromString<PurchaseData>(savedPurchaseJson)
@@ -159,25 +159,25 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
         setVipState(isOfflineVipValid)
         _skuPrice.value = prefs.getString(KEY_LAST_KNOWN_PRICE, null)
 
-        // اتصال ایمن به سرویس مایکت
-        bindToMyketService(appContext)
+        // اتصال ایمن به سرویس بازار
+        bindToBazaarService(appContext)
     }
 
-    private fun bindToMyketService(context: Context) {
+    private fun bindToBazaarService(context: Context) {
         if (isBound && billingService != null) return
 
-        if (!isMyketInstalled(context)) {
-            Log.w(TAG, "اپلیکیشن مایکت روی دستگاه نصب نیست.")
+        if (!isBazaarInstalled(context)) {
+            Log.w(TAG, "اپلیکیشن بازار روی دستگاه نصب نیست.")
             return
         }
 
         try {
-            val serviceIntent = Intent(MYKET_BILLING_ACTION).apply {
-                setPackage(MYKET_PACKAGE)
+            val serviceIntent = Intent(BAZAAR_BILLING_ACTION).apply {
+                setPackage(BAZAAR_PACKAGE)
             }
             context.bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
         } catch (e: Exception) {
-            Log.e(TAG, "خطا در bind شدن به سرویس مایکت: ${e.message}")
+            Log.e(TAG, "خطا در bind شدن به سرویس بازار: ${e.message}")
         }
     }
 
@@ -186,7 +186,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
             try {
                 context.unbindService(serviceConnection)
             } catch (e: Exception) {
-                Log.w(TAG, "خطا در unbind سرویس مایکت: ${e.message}")
+                Log.w(TAG, "خطا در unbind سرویس بازار: ${e.message}")
             } finally {
                 isBound = false
                 billingService = null
@@ -198,7 +198,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
     private suspend fun awaitConnectedService(context: Context, timeoutMs: Long = 5000L): IInAppBillingService? {
         billingService?.let { return it }
 
-        bindToMyketService(context)
+        bindToBazaarService(context)
         return withTimeoutOrNull(timeoutMs) {
             if (billingService != null) {
                 billingService
@@ -217,9 +217,9 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
         return null
     }
 
-    private fun isMyketInstalled(context: Context): Boolean {
+    private fun isBazaarInstalled(context: Context): Boolean {
         return try {
-            context.packageManager.getPackageInfo(MYKET_PACKAGE, 0)
+            context.packageManager.getPackageInfo(BAZAAR_PACKAGE, 0)
             true
         } catch (e: Exception) {
             false
@@ -247,15 +247,15 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
         return withContext(Dispatchers.IO) {
             val service = awaitConnectedService(context, timeoutMs = 4000L)
             if (service == null) {
-                Log.w(TAG, "سرویس مایکت آماده نیست، استفاده از کش آفلاین تاییدشده.")
+                Log.w(TAG, "سرویس بازار آماده نیست، استفاده از کش آفلاین تاییدشده.")
                 return@withContext _isVipUnlocked.value
             }
 
             try {
-                // بررسی پشتیبانی بیلینگ در مایکت
+                // بررسی پشتیبانی بیلینگ در بازار
                 val isSupported = service.isBillingSupported(3, context.packageName, "inapp")
                 if (isSupported != BillingResponseCodes.RESULT_OK) {
-                    Log.w(TAG, "پرداخت مایکت پشتیبانی نمی‌شود (کد: $isSupported)")
+                    Log.w(TAG, "پرداخت بازار پشتیبانی نمی‌شود (کد: $isSupported)")
                     return@withContext false
                 }
 
@@ -277,8 +277,8 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                         val purchaseJson = purchaseDataList[i]
                         val signature = signatureList.getOrNull(i) ?: ""
 
-                        // اعتبارسنجی دقیق امضای دیجیتال مایکت
-                        val isSignatureValid = Security.verifyPurchase(Security.MYKET_PUBLIC_KEY, purchaseJson, signature)
+                        // اعتبارسنجی دقیق امضای دیجیتال بازار
+                        val isSignatureValid = Security.verifyPurchase(Security.BAZAAR_PUBLIC_KEY, purchaseJson, signature)
                         if (isSignatureValid) {
                             try {
                                 val purchase = json.decodeFromString<PurchaseData>(purchaseJson)
@@ -313,11 +313,11 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                     }
                     return@withContext hasValidVip
                 } else {
-                    Log.w(TAG, "پاسخ دریافت خریدهای مایکت موفق نبود (کد: $responseCode)")
+                    Log.w(TAG, "پاسخ دریافت خریدهای بازار موفق نبود (کد: $responseCode)")
                     return@withContext false
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "خطای استعلام خریدها از مایکت: ${e.message}")
+                Log.e(TAG, "خطای استعلام خریدها از بازار: ${e.message}")
                 return@withContext false
             }
         }
@@ -356,15 +356,15 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                 }
                 false
             } catch (e: Exception) {
-                Log.e(TAG, "خطای دریافت قیمت از مایکت: ${e.message}")
+                Log.e(TAG, "خطای دریافت قیمت از بازار: ${e.message}")
                 false
             }
         }
     }
 
     override fun purchaseVip(context: Context, onResult: (Boolean, String) -> Unit) {
-        if (!isMyketInstalled(context)) {
-            onResult(false, "برنامه مایکت روی دستگاه شما نصب نیست. لطفاً ابتدا مایکت را نصب کنید.")
+        if (!isBazaarInstalled(context)) {
+            onResult(false, "برنامه بازار روی دستگاه شما نصب نیست. لطفاً ابتدا بازار را نصب کنید.")
             return
         }
 
@@ -383,7 +383,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                 withContext(Dispatchers.Main) {
                     val cb = pendingPurchaseCallback
                     pendingPurchaseCallback = null
-                    cb?.invoke(false, "اتصال به سرویس مایکت برقرار نشد. لطفاً چند لحظه بعد تلاش کنید.")
+                    cb?.invoke(false, "اتصال به سرویس بازار برقرار نشد. لطفاً چند لحظه بعد تلاش کنید.")
                 }
                 return@launch
             }
@@ -437,14 +437,14 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                                 Log.e(TAG, "خطا در startIntentSenderForResult: ${e.message}")
                                 val cb = pendingPurchaseCallback
                                 pendingPurchaseCallback = null
-                                cb?.invoke(false, "خطا در اجرای درگاه مایکت: ${e.message}")
+                                cb?.invoke(false, "خطا در اجرای درگاه بازار: ${e.message}")
                             }
                         }
                     } else {
                         withContext(Dispatchers.Main) {
                             val cb = pendingPurchaseCallback
                             pendingPurchaseCallback = null
-                            cb?.invoke(false, "اینتنت خرید از مایکت دریافت نشد.")
+                            cb?.invoke(false, "اینتنت خرید از بازار دریافت نشد.")
                         }
                     }
                 } else if (responseCode == BillingResponseCodes.RESULT_ITEM_ALREADY_OWNED) {
@@ -456,7 +456,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
                         if (restored) {
                             cb?.invoke(true, "شما قبلاً این محصول را خریداری کرده‌اید. نسخه VIP فعال شد.")
                         } else {
-                            cb?.invoke(false, "محصول در حساب مایکت شما موجود است، اما اعتبارسنجی ناموفق بود.")
+                            cb?.invoke(false, "محصول در حساب بازار شما موجود است، اما اعتبارسنجی ناموفق بود.")
                         }
                     }
                 } else {
@@ -500,7 +500,7 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
         }
 
         if (data == null) {
-            // در صورت قطع شدن Intent، یکبار getPurchases از سرور مایکت استعلام می‌شود
+            // در صورت قطع شدن Intent، یکبار getPurchases از سرور بازار استعلام می‌شود
             scope.launch {
                 val restored = queryPurchasesInternal(appContext)
                 withContext(Dispatchers.Main) {
@@ -525,25 +525,25 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
         val dataSignature = data.getStringExtra("INAPP_DATA_SIGNATURE") ?: ""
 
         if (purchaseDataJson.isBlank() || dataSignature.isBlank()) {
-            // تلاش برای استعلام مجدد از مایکت در صورت مفقود شدن دیتا در اینتنت
+            // تلاش برای استعلام مجدد از بازار در صورت مفقود شدن دیتا در اینتنت
             scope.launch {
                 val restored = queryPurchasesInternal(appContext)
                 withContext(Dispatchers.Main) {
                     if (restored) {
-                        finishWithResult(true, "خرید طلایی از حساب مایکت تایید شد.")
+                        finishWithResult(true, "خرید طلایی از حساب بازار تایید شد.")
                     } else {
-                        finishWithResult(false, "اطلاعات رسید خرید یا امضای مایکت ناقص است.")
+                        finishWithResult(false, "اطلاعات رسید خرید یا امضای بازار ناقص است.")
                     }
                 }
             }
             return true
         }
 
-        // اعتبارسنجی قطعی با کلید RSA عمومی مایکت
-        val verified = Security.verifyPurchase(Security.MYKET_PUBLIC_KEY, purchaseDataJson, dataSignature)
+        // اعتبارسنجی قطعی با کلید RSA عمومی بازار
+        val verified = Security.verifyPurchase(Security.BAZAAR_PUBLIC_KEY, purchaseDataJson, dataSignature)
         if (!verified) {
             Log.e(TAG, "امضای رسید خرید نامعتبر است!")
-            finishWithResult(false, "خطای امنیتی: امضای دیجیتال خرید با کلید عمومی مایکت مطابقت ندارد.")
+            finishWithResult(false, "خطای امنیتی: امضای دیجیتال خرید با کلید عمومی بازار مطابقت ندارد.")
             return true
         }
 
@@ -607,8 +607,8 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
     }
 
     override fun restorePurchases(context: Context, onResult: (Boolean, String) -> Unit) {
-        if (!isMyketInstalled(context)) {
-            onResult(false, "برنامه مایکت روی دستگاه شما نصب نیست.")
+        if (!isBazaarInstalled(context)) {
+            onResult(false, "برنامه بازار روی دستگاه شما نصب نیست.")
             return
         }
 
@@ -616,9 +616,9 @@ class MyketBillingRepository(private val appContext: Context) : BillingRepositor
             val success = queryPurchasesInternal(context)
             withContext(Dispatchers.Main) {
                 if (success) {
-                    onResult(true, "اشتراک طلایی با موفقیت از مایکت بازیابی شد.")
+                    onResult(true, "اشتراک طلایی با موفقیت از بازار بازیابی شد.")
                 } else {
-                    onResult(false, "خریدی برای این حساب کاربری در مایکت یافت نشد.")
+                    onResult(false, "خریدی برای این حساب کاربری در بازار یافت نشد.")
                 }
             }
         }

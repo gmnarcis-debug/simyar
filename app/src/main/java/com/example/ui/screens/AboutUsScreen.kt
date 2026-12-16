@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Email
@@ -212,38 +211,25 @@ fun AboutUsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 SimYarButton(
-                    text = "ثبت نظر و امتیاز در مایکت",
+                    text = "ثبت نظر و امتیاز در بازار",
                     icon = Icons.Default.Star,
                     variant = SimYarButtonVariant.PRIMARY,
                     onClick = {
+                        val appPackage = context.packageName
                         try {
-                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                data = Uri.parse("myket://comment?id=red.line.bargh")
-                                setPackage("ir.mservices.market")
+                            // صفحه ثبت نظر و امتیاز در برنامه بازار
+                            val intent = Intent(Intent.ACTION_EDIT).apply {
+                                data = Uri.parse("bazaar://details?id=$appPackage")
+                                setPackage("com.farsitel.bazaar")
                             }
                             context.startActivity(intent)
                         } catch (e: Exception) {
                             try {
-                                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://myket.ir/app/red.line.bargh"))
+                                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://cafebazaar.ir/app/$appPackage"))
                                 context.startActivity(webIntent)
                             } catch (ex: Exception) {
-                                Toast.makeText(context, "مایکت نصب نیست", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "بازار نصب نیست", Toast.LENGTH_SHORT).show()
                             }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                SimYarButton(
-                    text = "دیگر برنامه‌های ما در مایکت",
-                    icon = Icons.Default.Apps,
-                    variant = SimYarButtonVariant.SECONDARY,
-                    onClick = {
-                        try {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://myket.ir/developer/dev-36089"))
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "مرورگر در دسترس نیست", Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.fillMaxWidth()

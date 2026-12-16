@@ -326,7 +326,7 @@ fun SettingsScreen(
                 icon = Icons.Outlined.Info,
                 iconTint = SimYarGoldVipEnd,
                 title = "درباره توسعه‌دهنده و پشتیبانی",
-                subtitle = "تیم مهندسی ردلاین سافت البرز • امتیاز در مایکت و ارتباط با ما",
+                subtitle = "تیم مهندسی ردلاین سافت البرز • امتیاز در بازار و ارتباط با ما",
                 contentDesc = "درباره تیم ردلاین البرز",
                 onClick = { viewModel.navigateTo(AppNavScreen.ABOUT_US) }
             )

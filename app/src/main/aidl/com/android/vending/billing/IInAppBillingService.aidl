@@ -3,7 +3,7 @@ package com.android.vending.billing;
 import android.os.Bundle;
 
 /**
- * رابط رسمی سرویس پرداخت درون‌برنامه‌ای مایکت و استاندارد Android In-App Billing v3
+ * رابط رسمی سرویس پرداخت درون‌برنامه‌ای بازار و استاندارد Android In-App Billing v3
  */
 interface IInAppBillingService {
     int isBillingSupported(int apiVersion, String packageName, String type);

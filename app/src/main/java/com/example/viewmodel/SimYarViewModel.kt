@@ -6,7 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import com.example.billing.BillingRepository
-import com.example.billing.MyketBillingRepository
+import com.example.billing.BazaarBillingRepository
 import com.example.data.AppCircuitDatabase
 import com.example.data.DatabaseMigrations
 import com.example.data.CircuitProjectEntity
@@ -70,7 +70,7 @@ class SimYarViewModel(application: Application) : AndroidViewModel(application) 
     private val diagnosticAnalyzer = CircuitDiagnosticAnalyzer()
     private val plcEngine = PlcLadderEngine()
 
-    val billingRepository: BillingRepository = MyketBillingRepository(application)
+    val billingRepository: BillingRepository = BazaarBillingRepository(application)
 
     private val json = Json {
         ignoreUnknownKeys = true

@@ -57,38 +57,37 @@
     <string name="developer_team">تیم مهندسی ردلاین سافت البرز</string>
     <string name="management_name">مهندس مهدی رضایی</string>
     <string name="support_email">gmnarcis@gmail.com</string>
-    <string name="myket_comment">ثبت نظر در مایکت</string>
-    <string name="myket_other_apps">دیگر برنامه‌های توسعه‌دهنده</string>
+    <string name="bazaar_comment">ثبت نظر در بازار</string>
 
-    <!-- دیالوگ و پرداخت مایکت -->
+    <!-- دیالوگ و پرداخت بازار -->
     <string name="vip_dialog_title">ارتقا به نسخه حرفه‌ای (VIP)</string>
-    <string name="vip_dialog_subtitle">دسترسی مادام‌العمر و نامحدود در بازار مایکت</string>
+    <string name="vip_dialog_subtitle">دسترسی مادام‌العمر و نامحدود در بازار</string>
     <string name="vip_features_title">امکانات فعال شده در نسخه طلایی:</string>
     <string name="vip_feature_unlimited_projects">طراحی و ذخیره‌سازی نامحدود پروژه‌ها بدون محدودیت</string>
     <string name="vip_feature_all_lessons">دسترسی به تمامی ۱۱۱ آزمایش جامع آموزشگاه برق صنعتی</string>
     <string name="vip_feature_industrial_parts">آزادسازی قطعات صنعتی پیشرفته و سنسورهای القایی</string>
     <string name="vip_feature_export_quality">خروجی نقشه مهندسی با کیفیت بالا به صورت PDF و PNG</string>
     <string name="vip_feature_plc_advanced">شبیه‌سازی کامل ماژول‌های توسعه PLC و تایمرهای پیشرفته</string>
-    <string name="vip_official_price">قیمت رسمی در مایکت:</string>
+    <string name="vip_official_price">قیمت رسمی در بازار:</string>
     <string name="vip_price_querying">در حال استعلام...</string>
     <string name="vip_price_failed">دریافت قیمت ممکن نشد</string>
     <string name="vip_btn_purchase">خرید و ارتقا به VIP</string>
     <string name="vip_btn_restore">بازیابی خرید</string>
     <string name="vip_btn_retry">تلاش دوباره</string>
-    <string name="billing_err_myket_not_installed">برنامه مایکت روی دستگاه شما نصب نیست. لطفاً ابتدا مایکت را نصب کنید.</string>
+    <string name="billing_err_bazaar_not_installed">برنامه بازار روی دستگاه شما نصب نیست. لطفاً ابتدا بازار را نصب کنید.</string>
     <string name="billing_err_activity_unavailable">خطا: دسترسی به اکتیویتی برای شروع درگاه پرداخت میسر نشد.</string>
-    <string name="billing_err_connecting">در حال اتصال به مایکت... لطفاً چند ثانیه دیگر دوباره تلاش کنید.</string>
-    <string name="billing_err_intent_failed">اینتنت خرید از مایکت دریافت نشد.</string>
+    <string name="billing_err_connecting">در حال اتصال به بازار... لطفاً چند ثانیه دیگر دوباره تلاش کنید.</string>
+    <string name="billing_err_intent_failed">اینتنت خرید از بازار دریافت نشد.</string>
     <string name="billing_success_already_owned">شما قبلاً این محصول را خریداری کرده‌اید. نسخه VIP فعال شد.</string>
-    <string name="billing_err_already_owned_unverified">محصول در حساب مایکت شما موجود است، اما اعتبارسنجی ناموفق بود.</string>
+    <string name="billing_err_already_owned_unverified">محصول در حساب بازار شما موجود است، اما اعتبارسنجی ناموفق بود.</string>
     <string name="billing_err_canceled">فرآیند خرید لغو شد.</string>
-    <string name="billing_err_no_data">داده‌های خرید از مایکت دریافت نشد.</string>
-    <string name="billing_err_incomplete_data">اطلاعات رسید خرید یا امضای مایکت ناقص است.</string>
-    <string name="billing_err_signature_invalid">خطای امنیتی: امضای دیجیتال خرید با کلید عمومی مایکت مطابقت ندارد.</string>
+    <string name="billing_err_no_data">داده‌های خرید از بازار دریافت نشد.</string>
+    <string name="billing_err_incomplete_data">اطلاعات رسید خرید یا امضای بازار ناقص است.</string>
+    <string name="billing_err_signature_invalid">خطای امنیتی: امضای دیجیتال خرید با کلید عمومی بازار مطابقت ندارد.</string>
     <string name="billing_err_invalid_sku">کد محصول نامعتبر است.</string>
     <string name="billing_err_invalid_state">وضعیت خرید معتبر نیست.</string>
     <string name="billing_err_payload_mismatch">خطای امنیتی: شناسه درخواست خرید (Payload) معتبر نیست.</string>
     <string name="billing_success_purchased">خرید نسخه طلایی سیمیار با موفقیت انجام شد و فعال گردید.</string>
-    <string name="billing_restore_success">اشتراک طلایی با موفقیت از مایکت بازیابی شد.</string>
-    <string name="billing_restore_not_found">خریدی برای این حساب کاربری در مایکت یافت نشد.</string>
+    <string name="billing_restore_success">اشتراک طلایی با موفقیت از بازار بازیابی شد.</string>
+    <string name="billing_restore_not_found">خریدی برای این حساب کاربری در بازار یافت نشد.</string>
 </resources>

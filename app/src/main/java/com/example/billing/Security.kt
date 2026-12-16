@@ -10,7 +10,7 @@ import java.security.spec.InvalidKeySpecException
 import java.security.spec.X509EncodedKeySpec
 
 /**
- * اعتبارسنجی امضای دیجیتال خریدهای درون‌برنامه‌ای مایکت با الگوریتم SHA1withRSA
+ * اعتبارسنجی امضای دیجیتال خریدهای درون‌برنامه‌ای بازار با الگوریتم SHA1withRSA
  */
 object Security {
     private const val TAG = "SimYarBillingSecurity"
@@ -18,18 +18,18 @@ object Security {
     private const val SIGNATURE_ALGORITHM = "SHA1withRSA"
 
     /**
-     * کلید عمومی رسمی مایکت برای سیمیار (Base64 RSA)
+     * کلید عمومی رسمی بازار برای سیمیار (Base64 RSA)
      */
-    const val MYKET_PUBLIC_KEY: String =
-        "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCIz0z2eLRrvFgqSenhbmCGvqWr/lGKlF5Fp4ARDwryAxLmiWwKNb3QCxmbGVCRR6S4vNfUZNlHv6IdO787d239gQiAhx/EIAfjIglsJSlrj7PKfxsHajUZzMaxYLVyh1PIIyt6VOG9HSgle1Ty1zHyAmof2FSg8xs8x4HxkgEePQIDAQAB"
+    const val BAZAAR_PUBLIC_KEY: String =
+        "MIHNMA0GCSqGSIb3DQEBAQUAA4G7ADCBtwKBrwDI9FLrwLr/pNWY717UfOMB/7fGZgRpEcZX+x5lyfee2hwGVBn240XbiExap9kWzVwdi16kpqFvY1PY3yCVHmFSMG+l1kQCdwRMqoWhGKFZc1cg1xf7z8yFeJ2RnLFOUcMDb7k1NHmoVkqncfHO8KpR7hH0JCexa1Rkt91sWm8L+kU770+h42HR4WmchZCdlYMjXI1TOvbulMCEAlqwWLgrLiNdLZs86jw848MkCrECAwEAAQ=="
 
     /**
-     * اعتبارسنجی تطابق امضای دریافت شده از مایکت با داده‌های خرید
+     * اعتبارسنجی تطابق امضای دریافت شده از بازار با داده‌های خرید
      *
      * @param publicKey کلید عمومی Base64
      * @param signedData رشته JSON داده‌های خرید (INAPP_PURCHASE_DATA)
      * @param signature امضای رمزنگاری‌شده Base64 (INAPP_DATA_SIGNATURE)
-     * @return true در صورت اصالت امضا و تایید رسمی مایکت
+     * @return true در صورت اصالت امضا و تایید رسمی بازار
      */
     fun verifyPurchase(publicKey: String, signedData: String, signature: String): Boolean {
         if (signedData.isBlank() || publicKey.isBlank() || signature.isBlank()) {
@@ -70,7 +70,7 @@ object Security {
             sig.update(signedData.toByteArray(Charsets.UTF_8))
             val signatureBytes = Base64.decode(signature, Base64.DEFAULT)
             if (!sig.verify(signatureBytes)) {
-                Log.e(TAG, "امضای دیجیتال خرید با کلید عمومی مایکت همخوانی ندارد.")
+                Log.e(TAG, "امضای دیجیتال خرید با کلید عمومی بازار همخوانی ندارد.")
                 false
             } else {
                 true

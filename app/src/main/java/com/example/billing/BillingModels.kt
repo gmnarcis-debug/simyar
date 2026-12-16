@@ -3,7 +3,7 @@ package com.example.billing
 import kotlinx.serialization.Serializable
 
 /**
- * اطلاعات خرید برگشتی از مایکت (INAPP_PURCHASE_DATA)
+ * اطلاعات خرید برگشتی از بازار (INAPP_PURCHASE_DATA)
  */
 @Serializable
 data class PurchaseData(
@@ -29,7 +29,7 @@ data class SkuDetails(
 )
 
 /**
- * کدهای خطای رسمی و پاسخ‌های استاندارد مایکت
+ * کدهای خطای رسمی و پاسخ‌های استاندارد بازار
  */
 object BillingResponseCodes {
     const val RESULT_OK = 0
@@ -45,11 +45,11 @@ object BillingResponseCodes {
     fun getPersianErrorMessage(responseCode: Int): String {
         return when (responseCode) {
             RESULT_USER_CANCELED -> "فرآیند خرید توسط شما لغو گردید."
-            RESULT_SERVICE_UNAVAILABLE -> "سرویس مایکت در دسترس نیست یا اتصال اینترنت برقرار نمی‌باشد."
-            RESULT_BILLING_UNAVAILABLE -> "امکان خرید با حساب کاربری فعلی شما در مایکت وجود ندارد (لطفاً لاگین کنید)."
-            RESULT_ITEM_UNAVAILABLE -> "این محصول در فروشگاه مایکت یافت نشد یا در دسترس نیست."
-            RESULT_DEVELOPER_ERROR -> "خطای پارامترهای درخواست خرید در ارتباط با مایکت."
-            RESULT_ERROR -> "خطای ناشناخته در ارتباط با درگاه پرداخت مایکت."
+            RESULT_SERVICE_UNAVAILABLE -> "سرویس بازار در دسترس نیست یا اتصال اینترنت برقرار نمی‌باشد."
+            RESULT_BILLING_UNAVAILABLE -> "امکان خرید با حساب کاربری فعلی شما در بازار وجود ندارد (لطفاً لاگین کنید)."
+            RESULT_ITEM_UNAVAILABLE -> "این محصول در فروشگاه بازار یافت نشد یا در دسترس نیست."
+            RESULT_DEVELOPER_ERROR -> "خطای پارامترهای درخواست خرید در ارتباط با بازار."
+            RESULT_ERROR -> "خطای ناشناخته در ارتباط با درگاه پرداخت بازار."
             RESULT_ITEM_ALREADY_OWNED -> "شما قبلاً این محصول را خریداری کرده‌اید. در حال فعال‌سازی اشتراک..."
             RESULT_ITEM_NOT_OWNED -> "رسید معتبری برای این محصول در حساب شما یافت نشد."
             else -> "خطا در فرآیند پرداخت (کد خطا: $responseCode)"

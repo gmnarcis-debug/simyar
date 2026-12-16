@@ -154,7 +154,7 @@ fun VipUpgradeDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // نمایش قیمت رسمی با قابلیت دریافت زنده از مایکت
+                // نمایش قیمت رسمی با قابلیت دریافت زنده از بازار
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -216,7 +216,7 @@ fun VipUpgradeDialog(
                         }
                     }
 
-                    // دکمه بازیابی خرید رسمی از مایکت
+                    // دکمه بازیابی خرید رسمی از بازار
                     OutlinedButton(
                         onClick = {
                             billingRepository.restorePurchases(context) { success, msg ->

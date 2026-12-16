@@ -10,7 +10,7 @@
 # ویژگی‌های لازم برای annotationها و generic ها
 -keepattributes *Annotation*,InnerClasses,Signature,EnclosingMethod
 
-# ---- پرداخت مایکت (واسط AIDL) ----
+# ---- پرداخت بازار (واسط AIDL) ----
 -keep class com.android.vending.billing.** { *; }
 
 # ---- Room: پیاده‌سازی تولیدشده با نام کلاس پیدا می‌شود ----
